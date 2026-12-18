@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock Receipt · Testing Lab</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#0d1424;color:#edf3ff}*{box-sizing:border-box}main{max-width:740px;margin:6vh auto;padding:24px}header{margin-bottom:24px}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1;margin:.25em 0;letter-spacing:-.06em}p{margin:.5em 0}article{padding:24px;background:#172238;border:1px solid #334461;border-radius:20px}label,select,input{display:block;width:100%;margin-bottom:12px}input,select,button{font:inherit;padding:.6em .8em;border:1px solid #57708f;border-radius:8px}button{background:#a1f2c6;color:#0b2419;font-weight:700;cursor:pointer}button:disabled{opacity:.55}output,pre{display:block;padding:12px;margin:12px 0 0;background:#0e192c;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}a{color:#a1f2c6}.kicker{color:#a1f2c6;font-weight:700;letter-spacing:.13em;text-transform:uppercase;font-size:.8rem}small{color:#b5c2d6}:focus-visible{outline:2px solid #a1f2c6;outline-offset:3px}
+</style>
+<main>
+<header><div class="kicker">Frontend testing lab</div><h1>Mock Receipt</h1><p>A green toast does not prove which response your test used.</p></header>
+<article>
+<form>
+<label for="mode">Scenario</label>
+<select id="mode">
+<option value="healthy">Healthy: expected save and refresh</option>
+<option value="bypass">Bypass: another route still says Saved</option>
+<option value="duplicate">Duplicate: save is called twice</option>
+<option value="wrong-order">Wrong order: refresh before save</option>
+</select>
+<label for="title">Draft title</label><input id="title" value="Release notes" required>
+<button>Save draft</button>
+<output role="status" id="status">Ready</output>
+</form>
+<pre id="diagnostic">No requests yet.</pre>
+<p><small>The default file preview is simulated. The source bundle runs these same flows against a real local fixture with Playwright interception.</small></p>
+</article>
+</main>
+<script>
+const live=location.protocol.startsWith('http') && location.pathname==='/';
+const form=document.querySelector('form'), button=form.querySelector('button');
+const status=document.querySelector('#status'), diagnostic=document.querySelector('#diagnostic');
+const names={'POST /api/draft':'save','GET /api/draft':'refresh'};
+let receipts=[];
+async function send(method, path, title) {
+  if (live) {
+    const response=await fetch(path,{method,...(method==='POST'?{headers:{'content-type':'application/json'},body:JSON.stringify({title})}:{})});
+    if(!response.ok) throw Error('HTTP '+response.status);
+    return response.json();
+  }
+  await new Promise(resolve=>setTimeout(resolve,70));
+  const label=names[method+' '+path]; if(label) receipts.push(label);
+  return {ok:true};
+}
+form.addEventListener('submit',async e=>{
+  e.preventDefault();button.disabled=true;status.textContent='Saving…';receipts=[];
+  const mode=document.querySelector('#mode').value, title=document.querySelector('#title').value;
+  document.querySelector('#mode').disabled=true;
+  const save=()=>send('POST','/api/draft',title), refresh=()=>send('GET','/api/draft');
+  try{
+    if(mode==='bypass') await send('POST','/api/fallback',title);
+    else if(mode==='duplicate'){await save();await save();await refresh();}
+    else if(mode==='wrong-order'){await refresh();await save();}
+    else {await save();await refresh();}
+    status.textContent='Saved';
+    diagnostic.textContent=live?'Open the Playwright output to inspect the receipt ledger.':
+      'Expected: save → refresh\nObserved: '+(receipts.join(' → ')||'(none)')+
+      '\nReceipt check: '+(receipts.join(',')==='save,refresh'?'PASS':'FAIL');
+  }catch(error){status.textContent='Save failed';diagnostic.textContent=String(error);}
+  finally{button.disabled=false;document.querySelector('#mode').disabled=false;}
+});
+</script>
+</html>

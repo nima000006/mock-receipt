@@ -1,0 +1,19 @@
+{
+  "name": "mock-receipt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "demo": "node demo-server.ts",
+    "test": "node --test tests/fixture.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}
